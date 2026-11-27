@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- LearnWow member pass (do not remove): gets the member pass from nusparklearnwow.com and shows the Join screen when a visitor runs out of tries -->
+<script>
+(function () {
+  if (window.__lwgate) return; window.__lwgate = 1;
+  var JOIN = "https://nusparklearnwow.com/join/", LOGIN = "https://nusparklearnwow.com/membership-login/";
+  var LW = { pass: null, vid: "" };
+  try { LW.vid = localStorage.getItem("lw_vid") || ""; if (!LW.vid) { LW.vid = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem("lw_vid", LW.vid); } }
+  catch (e) { LW.vid = "s" + Math.random().toString(36).slice(2, 12); }
+  var okHost = /(^|\.)(nusparklearnwow|nusparkpublishing|nusparkmarketing)\.com$/;
+  var ready = new Promise(function (done) {
+    if (window.parent === window) return done();
+    var fin = false, end = function () { if (!fin) { fin = true; done(); } };
+    window.addEventListener("message", function (e) {
+      var d = e.data; if (!d || d.type !== "lw-pass") return;
+      try { if (!okHost.test(new URL(e.origin).hostname)) return; } catch (x) { return; }
+      LW.pass = d.pass || null;
+      if (d.vid && /^[a-z0-9]{6,40}$/i.test(d.vid)) LW.vid = "w" + d.vid;
+      end();
+    });
+    try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {}
+    setTimeout(end, 1500);
+  });
+
+  var lastAct = 0;
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.isTrusted) lastAct = Date.now(); }, true); });
+
+  var shown = false;
+  function show(j) {
+    if (shown) return; shown = true;
+    var reason = j && j.lwgate;
+    var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
+    var text = reason === "budget"
+      ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
+      : "Join LearnWow to unlock all 30+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+    var box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
+    var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
+    box.innerHTML =
+      '<div style="background:#123166;color:#fff;max-width:440px;width:100%;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="font-size:40px;line-height:1;color:#F2B33D">&#10022;</div>' +
+      '<div style="font-size:24px;font-weight:800;margin:10px 0 8px">' + title + '</div>' +
+      '<div style="font-size:16px;line-height:1.5;opacity:.92;margin-bottom:18px">' + text + '</div>' +
+      (reason === "budget" ? "" : '<a target="_top" href="' + JOIN + '" style="' + btn + 'background:#F2B33D;color:#123166">Join Now</a>') +
+      '<a target="_top" href="' + LOGIN + '" style="' + btn + 'background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6)">Member Log In</a>' +
+      '<div><button type="button" style="margin-top:10px;background:none;border:0;color:#cfd8ef;font-size:14px;cursor:pointer;text-decoration:underline">Keep looking around</button></div>' +
+      "</div>";
+    box.querySelector("button").onclick = function () { box.remove(); shown = false; };
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  // Tries left: a small note for visitors ("3 of 8 tries left"), plus a friendly heads-up on the last one.
+  var nudged = false;
+  function tries(left, total) {
+    if (!(left >= 0)) return;
+    var el = document.getElementById("lwTries");
+    if (!el) {
+      el = document.createElement("div"); el.id = "lwTries";
+      el.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:2147483646;background:#123166;color:#fff;border:2px solid #F2B33D;border-radius:999px;padding:7px 12px 7px 14px;font:600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center");
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.innerHTML = '<span>&#10022; ' + left + (total ? ' of ' + total : '') + ' tr' + (left === 1 ? 'y' : 'ies') + ' left</span><a target="_top" href="' + JOIN + '" style="color:#F2B33D;font-weight:800;text-decoration:none">Join</a><button type="button" aria-label="Hide" style="background:none;border:0;color:#cfd8ef;font-size:15px;cursor:pointer;padding:0 0 0 2px">&times;</button>';
+    el.querySelector("button").onclick = function () { el.remove(); };
+    if (left === 1 && !nudged) {
+      nudged = true;
+      var n = document.createElement("div");
+      n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 30+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.querySelector("button").onclick = function () { n.remove(); };
+      (document.body || document.documentElement).appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
+    }
+  }
+
+  var of = window.fetch && window.fetch.bind(window);
+  if (!of) return;
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || String(input || "");
+    var u; try { u = new URL(url, location.href); } catch (e) { return of(input, init); }
+    if (u.origin !== location.origin || u.pathname.indexOf("/api/") !== 0) return of(input, init);
+    var act = Date.now() - lastAct < 30000;
+    return ready.then(function () {
+      var o = {}; if (init) for (var k in init) o[k] = init[k];
+      var hd = new Headers(o.headers || (typeof input !== "string" && input && input.headers) || undefined);
+      if (LW.pass) hd.set("x-lw-pass", LW.pass);
+      hd.set("x-lw-vid", LW.vid);
+      if (act) hd.set("x-lw-act", "1");
+      o.headers = hd;
+      return of(input, o);
+    }).then(function (r) {
+      if (r.status === 402) r.clone().json().then(function (j) { if (j && j.lwgate) show(j); }).catch(function () {});
+      try { var tl = r.headers.get("x-lw-left"); if (tl !== null && r.status !== 402) tries(parseInt(tl, 10), parseInt(r.headers.get("x-lw-total") || "0", 10)); } catch (e) {}
+      return r;
+    });
+  };
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Date &amp; Relationship Coach | Learn...Wow!</title>
+<meta name="description" content="Practice first dates and hard talks with your partner. Two coaches, a Chemistry Meter, six dates to pick from and a full report. Adults 18+.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --teal:#6b2a57; --teal2:#85366d; --deep:#4a1c3c; --ink:#1b232a; --muted:#5a6772;
+  --gold:#f2a65a; --gold2:#ffd1a6; --cream:#fbf6f4; --card:#fff; --line:#e3e0d6;
+  --good:#1f9d55; --mid:#d98a00; --bad:#d1453b; --dana:#c2477b; --marcus:#3a6fb0;
+  --radius:16px; --shadow:0 6px 22px rgba(74,28,60,.10);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:'Nunito Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--cream);color:var(--ink);line-height:1.55;font-size:17px}
+h1,h2,h3{font-family:'Fraunces',Georgia,serif;line-height:1.15;margin:0}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 40px}
+.hidden{display:none!important}
+
+/* Banner */
+.banner{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 16px 0;max-width:1040px;margin:0 auto}
+.bTile{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background-size:cover;background-position:center;display:flex;align-items:flex-end;box-shadow:var(--shadow)}
+.bTile .em{position:absolute;top:50%;left:50%;transform:translate(-50%,-62%);font-size:clamp(26px,4vw,44px);filter:drop-shadow(0 3px 6px rgba(0,0,0,.25))}
+.bTile .cap{position:relative;width:100%;padding:6px 8px;font-size:12px;font-weight:800;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.bTile.hasImg .em{display:none}
+
+/* Hero */
+header.hero{background:var(--teal);color:#fff;border-radius:0 0 26px 26px;margin:12px auto 0;max-width:1040px;padding:24px 22px 22px;position:relative;overflow:hidden}
+header.hero:after{content:"";position:absolute;right:-60px;top:-60px;width:230px;height:230px;border-radius:50%;background:radial-gradient(var(--gold) 0,transparent 70%);opacity:.35}
+.hero h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+.hero h1 span{color:var(--gold)}
+.hero p{margin:6px 0 0;color:#f0dbe7;font-size:18px;max-width:640px}
+.heroCoaches{display:flex;gap:14px;margin-top:14px;flex-wrap:wrap;position:relative;z-index:1}
+.hc{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:4px 14px 4px 4px;font-size:14px}
+.hc .av{width:40px;height:40px}
+.hc b{display:block;font-size:15px}
+
+/* Panels */
+.panel{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-top:18px;position:relative}
+.panel h2{font-size:24px;color:var(--teal)}
+.sub{color:var(--muted);margin:4px 0 14px;font-size:15px}
+.step{display:inline-block;background:var(--gold);color:var(--deep);font-weight:800;border-radius:999px;font-size:12px;padding:2px 10px;margin-bottom:6px;letter-spacing:.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font-weight:800;color:var(--teal);font-size:15px}
+.chip.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.chip small{display:block;font-weight:600;font-size:12px;opacity:.8}
+
+/* Doors */
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.door{text-align:left;border:2px solid var(--line);background:#fff;border-radius:18px;padding:18px;transition:.15s;color:var(--ink);display:flex;flex-direction:column;gap:6px}
+.door:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--shadow)}
+.door .di{font-size:40px;line-height:1}
+.door .dt{font-family:'Fraunces',serif;font-weight:800;font-size:24px;color:var(--teal)}
+.door .dd{font-size:15px;color:var(--muted)}
+.door ul{margin:4px 0 0;padding-left:20px;font-size:14.5px}
+.door .go{margin-top:auto;padding-top:8px;font-weight:800;color:var(--teal)}
+
+/* Forms */
+label.lb{display:block;font-weight:800;color:var(--teal);margin-top:12px}
+.ex{font-size:14px;color:var(--muted);margin:2px 0 6px}
+.note{font-size:13.5px;background:#fff7e3;border-left:4px solid var(--gold);border-radius:8px;padding:8px 12px;margin:6px 0 8px;color:#5b4a1d}
+textarea,input[type=text]{width:100%;border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--gold)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.tab{border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 16px;font-weight:800;color:var(--teal)}
+.tab.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.tile{border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 10px;text-align:center;font-weight:800;color:var(--teal);transition:.15s}
+.tile:hover{border-color:var(--gold)}
+.tile.on{border-color:var(--teal);background:#f7eef3;box-shadow:0 0 0 3px rgba(242,166,90,.45)}
+.tile .ti{font-size:28px;display:block}
+.tile .td{display:block;font-weight:600;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+.tiles.six{grid-template-columns:repeat(3,1fr)}
+.btnRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.btn{border:none;border-radius:12px;padding:13px 20px;font-weight:800;font-size:16px;background:var(--teal);color:#fff;transition:.15s}
+.btn:hover:not(:disabled){background:var(--teal2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.gold{background:var(--gold);color:var(--deep)}
+.btn.gold:hover:not(:disabled){background:#ffc457}
+.btn.ghost{background:#fff;color:var(--teal);border:2px solid var(--teal)}
+.btn.sm{padding:9px 14px;font-size:14px}
+.linkBtn{background:none;border:none;color:var(--teal);font-weight:800;text-decoration:underline;font-size:14px;padding:4px}
+.or{display:flex;align-items:center;gap:10px;color:var(--muted);font-weight:800;font-size:13px;margin:16px 0 6px}
+.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+
+/* Prep result */
+.prepTop{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ring{width:110px;height:110px;flex:none}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+.box{border:2px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.box h3{font-size:18px;color:var(--teal);margin-bottom:6px}
+.box ul{margin:0;padding-left:20px}
+.box li{margin-bottom:6px;font-size:15.5px}
+.tw{border-top:1px dashed var(--line);padding:8px 0}
+.tw:first-of-type{border-top:0}
+.tw b{color:var(--teal)}
+.copyArea{white-space:pre-wrap;background:var(--cream);border-radius:12px;padding:12px 14px;font-size:15.5px}
+
+/* Session */
+.topBar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tag{display:inline-flex;gap:6px;align-items:center;background:var(--teal);color:#fff;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px}
+.ctrls{display:flex;gap:6px;flex-wrap:wrap}
+.cbtn{border:2px solid var(--teal);background:#fff;color:var(--teal);border-radius:10px;padding:6px 11px;font-weight:800;font-size:13.5px}
+.cbtn:hover:not(:disabled){background:#f7eef3}
+.cbtn:disabled{opacity:.4;cursor:not-allowed}
+.cbtn.stop{border-color:var(--bad);color:var(--bad)}
+.stage{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin-top:14px;align-items:start}
+.who{display:flex;gap:12px;align-items:center;border:2px solid var(--line);border-radius:14px;padding:12px}
+.who .em{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:32px;flex:none;box-shadow:inset 0 0 0 3px rgba(255,255,255,.5)}
+.who .nm{font-weight:800;color:var(--teal);font-size:17px}
+.who .rl{font-size:13.5px;color:var(--muted)}
+.who .sty{font-size:13px;margin-top:2px}
+.who .sty b{color:var(--teal)}
+.mood{border:2px solid var(--line);border-radius:14px;padding:12px}
+.mood .mt{display:flex;justify-content:space-between;font-weight:800;color:var(--teal);font-size:14px}
+.meter{height:14px;border-radius:999px;background:linear-gradient(90deg,#d1453b,#f2b33d 50%,#1f9d55);position:relative;margin-top:8px}
+.meter .pin{position:absolute;top:-5px;width:6px;height:24px;border-radius:3px;background:var(--deep);transform:translateX(-50%);transition:left .6s;box-shadow:0 0 0 2px #fff}
+.meter-l{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:4px}
+.scene{background:#f7eef3;border-radius:14px;padding:12px 14px;margin-top:12px;font-size:16px}
+.scene b{color:var(--teal)}
+.log{display:grid;gap:12px;margin-top:14px}
+.line{display:flex;gap:10px;align-items:flex-start}
+.line .em{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.line .bt{background:#fff;border:2px solid var(--line);border-radius:4px 16px 16px 16px;padding:10px 14px;max-width:88%}
+.line .bn{font-weight:800;color:var(--teal);font-size:13.5px}
+.line.q .bt{border-color:#ead0de;background:#fcf6f9}
+.line.u{flex-direction:row-reverse}
+.line.u .bt{border-radius:16px 4px 16px 16px;background:#fff8e8;border-color:#f3dfb0}
+.line.u .em{background:var(--gold);font-size:15px;font-weight:800;color:var(--deep)}
+.qtag{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;background:var(--teal);color:#fff;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.cn{border:2px dashed #ecd7e2;border-radius:14px;padding:10px 12px;background:#fffbfd}
+.cn .ch{font-weight:800;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.cGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cItem{display:flex;gap:8px;align-items:flex-start}
+.cItem .av{width:38px;height:38px;flex:none}
+.cItem .cnm{font-weight:800;font-size:14px}
+.cItem p{margin:2px 0;font-size:14.5px}
+.plus{color:var(--good);font-weight:800}
+.minus{color:var(--bad);font-weight:800}
+.star{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.star span.k{width:28px;height:28px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:#eee;color:#999}
+.star span.k.on{background:var(--good);color:#fff}
+.deb{margin-top:8px;background:#fff7e3;border-radius:10px;padding:8px 12px;font-size:14.5px}
+.deb b{color:var(--deep)}
+.answer{margin-top:14px;border-top:2px solid var(--line);padding-top:12px}
+.answer .ah{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.answer .ah b{color:var(--teal)}
+.answer textarea{min-height:110px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--teal);font-weight:700;padding:6px 2px}
+.spin{width:24px;height:24px;border:4px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{background:#fdecea;color:#8a1f17;border-radius:12px;padding:10px 14px;margin-top:12px;font-weight:700}
+.safe{background:#fff1ee;border:2px solid #f2b8ab;border-radius:14px;padding:14px;margin-top:12px}
+.safe b{color:#8a1f17}
+.timeout{margin-top:12px;border:2px solid var(--gold);border-radius:14px;padding:14px;background:#fffdf6}
+.timeout .th{display:flex;justify-content:space-between;align-items:center}
+.timeout h3{font-size:19px;color:var(--teal)}
+.starBox{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin-top:8px;font-size:15px}
+.starBox b{color:var(--teal)}
+.endBar{margin-top:14px;background:var(--teal);color:#fff;border-radius:14px;padding:14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.endBar p{margin:0;font-weight:700}
+.paused{position:absolute;inset:0;background:rgba(247,245,239,.94);border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:90px;gap:10px;z-index:5;text-align:center}
+.paused h3{font-size:28px;color:var(--teal)}
+.mic.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+
+/* Report */
+.verdict{background:var(--teal);color:#fff;border-radius:16px;padding:18px;margin-top:12px}
+.verdict .vt{color:var(--gold2);font-weight:800;text-transform:uppercase;font-size:13px;letter-spacing:1px}
+.verdict h3{font-size:30px;margin-top:4px}
+.verdict p{margin:8px 0 0;color:#f3e3ec}
+.verdict q{display:block;margin-top:10px;font-style:italic;color:#fff}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.sc{border:2px solid var(--line);border-radius:14px;padding:12px}
+.sc .sl{font-weight:800;color:var(--teal);font-size:14px}
+.sc .sv{font-family:'Fraunces',serif;font-weight:800;font-size:30px;color:var(--deep)}
+.sc .sv small{font-size:15px;color:var(--muted)}
+.sc .bar{height:8px;border-radius:999px;background:#eee;margin:4px 0 6px;overflow:hidden}
+.sc .bar i{display:block;height:100%;border-radius:999px}
+.sc p{margin:0;font-size:14px}
+.sc .prev{font-size:12.5px;font-weight:800;color:var(--muted)}
+.overall{display:flex;align-items:center;gap:12px;margin-top:10px;font-weight:800;color:var(--teal)}
+.overall .big{font-family:'Fraunces',serif;font-size:40px;color:var(--deep)}
+.secLabel{margin-top:22px;font-family:'Fraunces',serif;font-weight:800;font-size:21px;color:var(--teal)}
+.moodChart{margin-top:10px}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.thread{display:grid;gap:10px;margin-top:12px}
+.msg{padding:10px 14px;border-radius:12px;white-space:pre-wrap;font-size:16px}
+.msg.u{background:#fff8e8;border:1px solid #f3dfb0;justify-self:end;max-width:85%}
+.msg.a{background:#fff;border:1px solid var(--line)}
+.msg.c{background:#f7eef3;border:1px solid #ead0de}
+.disc{font-size:13px;color:var(--muted);background:#f0eee7;border-radius:10px;padding:8px 12px;margin-top:14px}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:26px}
+
+@media (max-width:860px){
+  .banner{grid-template-columns:repeat(3,72%);overflow-x:auto;scroll-snap-type:x mandatory}
+  .bTile{scroll-snap-align:start}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .stage{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .doors,.cols,.cGrid{grid-template-columns:1fr}
+  .tiles.six{grid-template-columns:repeat(2,1fr)}
+  .scores{grid-template-columns:repeat(2,1fr)}
+  .panel{padding:16px}
+  .btn{flex:1 1 100%}
+  .line .bt{max-width:100%}
+}
+@media print{
+  body{background:#fff}
+  .banner,header.hero,footer,.noPrint,#home,#dateForm,#datePick,#relSetup,#session{display:none!important}
+  #report{display:block!important}
+  .panel{box-shadow:none;border:1px solid #ddd}
+}
+
+/* Age gate */
+.gate{position:fixed;inset:0;background:rgba(74,28,60,.94);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:60px 20px}
+.gate .gb{background:#fff;border-radius:20px;max-width:440px;width:100%;padding:26px;text-align:center}
+.gate h2{color:var(--teal);font-size:26px}
+.gate input{max-width:180px;text-align:center;font-size:20px;margin:10px auto;display:block}
+/* Form */
+.frow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.frow .fl{font-weight:800;color:var(--teal);min-width:120px}
+.mini{border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-weight:800;color:var(--teal);font-size:14px}
+.mini.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+select{border:2px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit;background:#fff}
+.pairs{display:grid;gap:10px;margin-top:8px}
+.pair{border:2px solid var(--line);border-radius:14px;padding:10px 12px}
+.pair .pt{font-weight:800;color:var(--teal);font-size:15px;margin-bottom:6px}
+.pair .pr{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.pair .pr span.wl{width:70px;font-size:13px;font-weight:800;color:var(--muted)}
+.mc{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mchip{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-weight:800;color:var(--ink);font-size:14.5px}
+.mchip.must{background:#e7f6ee;border-color:var(--good);color:#145c34}
+.mchip.not{background:#fdecea;border-color:var(--bad);color:#8a1f17}
+.legend{font-size:13.5px;color:var(--muted);margin-top:4px}
+.twoIn{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* Date cards */
+.dcards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.dcard{text-align:left;border:2px solid var(--line);background:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px;transition:.15s;color:var(--ink)}
+.dcard:hover:not(:disabled){border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--shadow)}
+.dcard:disabled{opacity:.45;cursor:not-allowed}
+.dcard .top{display:flex;gap:10px;align-items:center}
+.dcard .em{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;flex:none}
+.dcard .nm{font-weight:800;color:var(--teal);font-size:18px}
+.dcard .meta{font-size:13px;color:var(--muted)}
+.dcard .hu{background:#fff4ea;border-radius:10px;padding:8px 10px;font-size:14.5px;font-style:italic}
+.dcard .hint{font-size:13px;font-weight:800;color:var(--good)}
+.dcard.blind .em{background:#ddd!important}
+.leaveBox{margin-top:12px;border:2px dashed var(--gold);border-radius:14px;padding:14px;background:#fffaf5}
+.mutual{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.matchRow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;margin-top:10px}
+.matchRow .side{border:2px solid var(--line);border-radius:14px;padding:12px;background:#fff}
+.matchRow .side b{display:block;font-size:22px;font-family:'Fraunces',serif;color:var(--teal)}
+.matchRow .mid{font-size:30px}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+table.tp{width:100%;border-collapse:collapse;margin-top:8px;font-size:14.5px}
+table.tp th,table.tp td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+table.tp th{color:var(--teal)}
+.same{color:var(--good);font-weight:800}
+@media (max-width:860px){.dcards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.dcards,.twoIn,.layers{grid-template-columns:1fr}.matchRow{grid-template-columns:1fr}.matchRow .mid{display:none}}
+</style>
+</head>
+<body>
+
+<!-- Age check: adults 18+ (asked once per visit, nothing saved) -->
+<div class="gate" id="gate">
+  <div class="gb">
+    <div style="font-size:40px">💞</div>
+    <h2>This one's for adults</h2>
+    <p style="margin:6px 0 4px">Date &amp; Relationship Coach is for ages 18 and up.</p>
+    <label for="byear" style="font-weight:800;color:var(--teal)">What year were you born?</label>
+    <input type="text" id="byear" inputmode="numeric" maxlength="4">
+    <button class="btn gold" type="button" id="gateGo">Enter</button>
+    <div id="gateMsg"></div>
+  </div>
+</div>
+
+<!-- Banner of images: banner1.jpg … banner3.jpg in the repo -->
+<div class="banner" id="banner"></div>
+
+<header class="hero">
+  <h1>Date &amp; <span>Relationship</span> Coach</h1>
+  <p>Practice the first date. Practice the hard talks at home. Two coaches watch every word and tell you what clicked and what to try instead.</p>
+  <div class="heroCoaches" id="heroCoaches"></div>
+</header>
+
+<div class="wrap">
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="panel">
+      <span class="step">STEP 1</span>
+      <h2>Pick your level</h2>
+      <p class="sub">The level sets how easy the other person is to talk to.</p>
+      <div class="chips" id="levels"></div>
+    </div>
+    <div class="panel">
+      <span class="step">STEP 2</span>
+      <h2>Choose a door</h2>
+      <p class="sub">A new person with their own personality every time.</p>
+      <div class="doors">
+        <button class="door" type="button" id="doorDate">
+          <span class="di">☕</span><span class="dt">First Date</span>
+          <span class="dd">Tell us your ideal, meet 6 people, and go on a practice date.</span>
+          <ul><li>Must-haves, must-nots and 8 quick trait pairs</li><li>A friend's heads-up on every date</li><li>Chemistry Meter, Mutual Match and Spot the Red Flag</li></ul>
+          <span class="go">Meet your dates →</span>
+        </button>
+        <button class="door" type="button" id="doorRel">
+          <span class="di">🏡</span><span class="dt">Relationships</span>
+          <span class="dd">Practice the talk you keep putting off with your partner.</span>
+          <ul><li>Chores, money, time together, family, phones, feeling heard</li><li>Or describe your own pattern</li><li>Ends with a Talk Plan for the real conversation</li></ul>
+          <span class="go">Practice a talk →</span>
+        </button>
+      </div>
+      <div class="disc">Communication practice and coaching, not counseling or therapy. Nothing you type is saved.</div>
+    </div>
+  </section>
+
+  <!-- FIRST DATE FORM -->
+  <section id="dateForm" class="hidden">
+    <div class="panel">
+      <div class="topBar"><span class="tag">☕ First Date · <span class="lvlName"></span></span><div class="ctrls"><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>
+      <h2 style="margin-top:12px">Your ideal match</h2>
+      <p class="sub">It takes about a minute, and every part is optional. Your dates won't be built to fit it, just like real life.</p>
+
+      <h3 style="color:var(--teal);font-size:19px">1. About you</h3>
+      <div class="frow"><span class="fl">I'm a</span><span id="fGender"></span></div>
+      <div class="frow"><span class="fl">Looking for</span><span id="fSeek"></span></div>
+      <div class="frow"><span class="fl">Their age</span><select id="ageMin" aria-label="Youngest age"></select><span>to</span><select id="ageMax" aria-label="Oldest age"></select></div>
+      <div class="frow"><span class="fl">How far will you go?</span><span id="fDist"></span></div>
+
+      <h3 style="color:var(--teal);font-size:19px;margin-top:16px">2. Trait pairs</h3>
+      <p class="legend">For each pair, tap where <b>you</b> are and what you'd like in <b>your ideal</b> match.</p>
+      <div class="pairs" id="fPairs"></div>
+
+      <h3 style="color:var(--teal);font-size:19px;margin-top:16px">3. Must-haves and must-nots</h3>
+      <p class="legend">Tap once for ✅ must-have, twice for ❌ must-not, three times to clear.</p>
+      <div class="mc" id="fMust"></div>
+      <div class="twoIn" style="margin-top:12px">
+        <div><label class="lb" for="ownMust" style="margin-top:0">Add your own must-have</label><p class="ex">For example: loves to cook, wants to travel, reads a lot</p><input type="text" id="ownMust" maxlength="120"></div>
+        <div><label class="lb" for="ownNot" style="margin-top:0">Add your own must-not</label><p class="ex">For example: always on the phone, hates dogs, rude to servers</p><input type="text" id="ownNot" maxlength="120"></div>
+      </div>
+      <div id="looksNote"></div>
+      <div class="btnRow"><button class="btn gold" type="button" id="meetGo">💞 Meet my 6 dates</button><button class="btn ghost" type="button" id="skipForm">Skip the form</button></div>
+      <div id="formMsg"></div>
+    </div>
+  </section>
+
+  <!-- PICK A DATE -->
+  <section id="datePick" class="hidden">
+    <div class="panel">
+      <div class="topBar"><span class="tag">☕ First Date · <span class="lvlName"></span></span><div class="ctrls"><button class="cbtn" type="button" id="editForm">✏️ Edit my form</button><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>
+      <h2 style="margin-top:12px">Pick your date</h2>
+      <div class="chips" style="margin:8px 0 2px"><button class="chip on" type="button" data-blind="0">👀 Sneak Peek<small>See a friend's heads-up</small></button><button class="chip" type="button" data-blind="1">🙈 Blind Date<small>Full surprise</small></button></div>
+      <div class="dcards" id="dcards"></div>
+      <div class="btnRow"><button class="btn ghost sm" type="button" id="newSix">🔄 Six new people</button></div>
+    </div>
+  </section>
+
+  <!-- RELATIONSHIPS SETUP -->
+  <section id="relSetup" class="hidden">
+    <div class="panel">
+      <div class="topBar"><span class="tag">🏡 Relationships · <span class="lvlName"></span></span><div class="ctrls"><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div>
+      <h2 style="margin-top:12px">A little about your partner</h2>
+      <p class="sub">No names needed. It's always just "your partner."</p>
+      <div class="frow"><span class="fl">They're my</span><span id="rType"></span></div>
+      <div class="frow"><span class="fl">Pronouns</span><span id="rPg"></span></div>
+      <div class="frow" style="align-items:flex-start"><span class="fl">When things get hard, they usually…</span><span id="rResp" style="flex:1"></span></div>
+      <h2 style="margin-top:18px">Pick a topic</h2>
+      <div class="tiles six" id="relCats"></div>
+      <div class="or">OR</div>
+      <h3 style="color:var(--teal);font-size:20px">✏️ Describe your own pattern</h3>
+      <p class="ex">For example: My wife keeps making plans for our weekends without asking me, and I want to bring it up without starting a fight.</p>
+      <textarea id="ownRel" maxlength="900" style="min-height:90px"></textarea>
+      <div id="clarifyBox" class="hidden"><div class="timeout" style="margin-top:10px"><h3>🗨️ One quick question from the coaches</h3><p id="clarifyQ" style="margin:6px 0 8px"></p><input type="text" id="clarifyA" maxlength="400"></div></div>
+      <div class="btnRow"><button class="btn gold" type="button" id="relGo">Practice my talk</button><button class="btn ghost" type="button" id="relSurprise">🎲 Surprise me</button></div>
+      <div id="relMsg"></div>
+      <div class="disc">Communication practice, not counseling or therapy. If you ever feel afraid of your partner, the National Domestic Violence Hotline is there 24/7: 1-800-799-7233 or text START to 88788.</div>
+    </div>
+  </section>
+
+  <!-- SESSION (both doors) -->
+  <section id="session" class="hidden">
+    <div class="panel" id="sessPanel">
+      <div class="paused hidden" id="pausedOv"><h3>⏸ Paused</h3><p>Take a breath. Nothing moves until you come back.</p><button class="btn gold" type="button" id="resumeBtn">▶ Continue</button></div>
+      <div class="topBar">
+        <span class="tag" id="sTag"></span>
+        <div class="ctrls">
+          <button class="cbtn" type="button" id="pauseBtn">⏸ Pause</button>
+          <button class="cbtn" type="button" id="restartBtn">⟲ Restart</button>
+          <button class="cbtn stop" type="button" id="stopBtn">⏹ Stop &amp; Get Report</button>
+          <button class="cbtn" type="button" data-home>🏠 Back to Start</button>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="who" id="whoCard"></div>
+        <div class="mood"><div class="mt"><span id="meterName">💗 Chemistry Meter</span><span id="moodWord">Neutral</span></div><div class="meter"><span class="pin" id="moodPin" style="left:50%"></span></div><div class="meter-l"><span>Cooling off</span><span>Neutral</span><span>Sparks</span></div></div>
+      </div>
+      <div id="sceneBox"></div>
+      <div class="log" id="log"></div>
+      <div id="sessMsg"></div>
+      <div class="answer" id="answerBox">
+        <div class="ah"><b id="ansLabel">What you say</b><span id="qCount" style="font-size:13.5px;color:var(--muted);font-weight:800"></span></div>
+        <p class="ex" id="ansHint"></p>
+        <textarea id="ans" maxlength="2000"></textarea>
+        <div class="btnRow">
+          <button class="btn gold" type="button" id="sendBtn">Send</button>
+          <button class="btn ghost sm" type="button" id="toBtn">⏱ Timeout: ask the coaches</button>
+          <button class="btn ghost sm mic hidden" type="button" id="micBtn">🎤 Speak</button>
+          <button class="btn ghost sm" type="button" id="leaveBtn">🚪 Never mind, next date</button>
+        </div>
+        <div id="toOut"></div>
+      </div>
+      <div id="endOut"></div>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="report" class="hidden"><div class="panel" id="repPanel"></div></section>
+
+  <footer>Date &amp; Relationship Coach · Learn...Wow! · Adults 18+ · Practice and coaching created by AI. Not counseling or therapy.</footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- Data ---------- */
+var BANNER = [
+  {em:'☕', cap:'The first coffee', g:'linear-gradient(135deg,#6b2a57,#c2477b)'},
+  {em:'😄', cap:'Getting to know you', g:'linear-gradient(135deg,#f2a65a,#e0605a)'},
+  {em:'🕯️', cap:'Still going strong', g:'linear-gradient(135deg,#4a1c3c,#8a5a8a)'}
+];
+var LEVELS = [['easy','🙂 Easy','Warm and open'],['medium','😐 Medium','A little reserved'],['tough','😶 Tough','Hard to read']];
+var PAIRS = [['Intellectual','Down-to-earth'],['Adventurous','Homebody'],['Planner','Spontaneous'],['Outgoing','Quiet'],['Serious','Playful'],['Ambitious','Laid-back'],['Deep talks','Light chat'],['Spiritual','Not spiritual']];
+var MUSTS = ['Wants kids','Loves pets','Into fitness','Sense of humor','Close to family','Travels a lot','Religious','Smoker','Drinks','Night owl','Career-driven','Loves sports'];
+var DISTS = ['Same town','Up to 30 min','Up to an hour','Distance doesn\'t matter'];
+var RELCATS = [['chores','🧺','Chores & Fairness','Who does what at home'],['money','💵','Money','Spending, saving, big buys'],['time','⏳','Time Together','Too busy for each other'],['family','👪','Family & In-Laws','Holidays and boundaries'],['phones','📱','Phones & Screens','Half-present at dinner'],['heard','👂','Feeling Heard','The same argument again']];
+var RTYPES = [['spouse','Spouse'],['partner','Partner'],['dating','Someone I\'m dating']];
+var RPG = [['she','She'],['he','He'],['they','They']];
+var RESP = [['shuts','Shut down'],['defensive','Get defensive'],['jokes','Joke it off'],['emotional','Get emotional'],['changes','Change the subject'],['unsure','Not sure']];
+var LOOKS = /\b(tall|short|height|blonde?|brunette|redhead|hot|sexy|pretty|beautiful|handsome|cute|attractive|skinny|thin|curvy|slim|fit body|abs|muscular|weight|fat|chubby|petite|eyes|hair|bald|tattoos?|looks?|physique|figure|body)\b/i;
+var SCORE_DATE = [['curiosity','Curiosity'],['listening','Listening'],['authentic','Being Yourself'],['warmth','Humor & Warmth'],['respect','Respect & Boundaries'],['flow','Conversation Flow']];
+var SCORE_REL = [['calm','Calm Tone'],['istatements','"I" Statements'],['listening','Listening'],['ontopic','Staying on Topic'],['empathy','Empathy'],['plan','Reaching a Plan']];
+
+/* ---------- Coach faces ---------- */
+function face(id){
+  var nina = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coach Nina"><circle cx="50" cy="50" r="50" fill="#c2477b"/><circle cx="30" cy="40" r="12" fill="#2b1a14"/><circle cx="70" cy="40" r="12" fill="#2b1a14"/><circle cx="50" cy="30" r="15" fill="#2b1a14"/><circle cx="26" cy="58" r="10" fill="#2b1a14"/><circle cx="74" cy="58" r="10" fill="#2b1a14"/><circle cx="50" cy="56" r="24" fill="#c98f66"/><path d="M28 50 Q34 34 50 34 Q66 34 72 50 Q62 42 50 42 Q38 42 28 50Z" fill="#2b1a14"/><circle cx="41" cy="55" r="3.2" fill="#1b232a"/><circle cx="59" cy="55" r="3.2" fill="#1b232a"/><path d="M40 65 Q50 74 60 65" stroke="#7a2a2a" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="34" cy="62" r="3.5" fill="#f08c7a" opacity=".45"/><circle cx="66" cy="62" r="3.5" fill="#f08c7a" opacity=".45"/><circle cx="26" cy="64" r="3" fill="#f2a65a"/><circle cx="74" cy="64" r="3" fill="#f2a65a"/><path d="M33 88 Q50 80 67 88 L67 100 L33 100Z" fill="#fff"/></svg>';
+  var ray = '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Coach Ray"><circle cx="50" cy="50" r="50" fill="#3a6fb0"/><circle cx="50" cy="55" r="25" fill="#efc8a6"/><path d="M26 50 Q26 30 50 29 Q74 30 74 50 Q70 38 50 38 Q30 38 26 50Z" fill="#9aa0a8"/><circle cx="41" cy="53" r="3.2" fill="#1b232a"/><circle cx="59" cy="53" r="3.2" fill="#1b232a"/><path d="M33 46 L46 45 M54 45 L67 46" stroke="#8a9098" stroke-width="2.6" stroke-linecap="round"/><path d="M30 60 Q32 82 50 82 Q68 82 70 60 Q62 68 50 68 Q38 68 30 60Z" fill="#b8bec6"/><path d="M42 69 Q50 75 58 69" stroke="#6a3a2a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 90 L50 84 L70 90 L70 100 L30 100Z" fill="#f2a65a"/></svg>';
+  return id === 'ray' ? ray : nina;
+}
+var COACH = {nina:{name:'Coach Nina',role:'Dating & relationship coach',color:'var(--dana)'}, ray:{name:'Coach Ray',role:'Communication coach',color:'var(--marcus)'}};
+
+/* ---------- State (this visit only, nothing saved) ---------- */
+var S = { level:'medium', gender:'', seeking:'', ageMin:28, ageMax:45, dist:'', pairs:PAIRS.map(function(){ return {me:'', ideal:''}; }), musts:{}, blind:false,
+  dates:[], usedNames:[], walkaways:[], relType:'partner', relPg:'she', relResp:'unsure', relCat:'', relOwn:'', clarify:'',
+  sess:null, busy:false, paused:false, report:null, prevScores:null, thread:[], lastRel:null };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function paras(t){ return String(t||'').split(/\n\s*\n/).map(function(p){ return '<p style="margin:0 0 10px">'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>'; }).join(''); }
+function show(id){ var was = document.querySelector('section:not(.hidden)'); ['home','dateForm','datePick','relSetup','session','report'].forEach(function(s){ $(s).classList.toggle('hidden', s!==id); }); postHeight(); if (!was || was.id !== id) { try { parent.postMessage({type:'date-coach-top'}, '*'); } catch(e){} } }
+function lvlLabel(){ return {easy:'Easy',medium:'Medium',tough:'Tough'}[S.level]; }
+function think(el, text){ el.innerHTML = '<div class="thinking"><span class="spin"></span>'+esc(text)+'</div>'; postHeight(); }
+function errBox(el, msg, retry){ el.innerHTML = '<div class="err">'+esc(msg)+(retry?' <button class="linkBtn" type="button" data-retry>Try Again</button>':'')+'</div>'; if(retry){ el.querySelector('[data-retry]').onclick = retry; } postHeight(); }
+function scrollTo(el){ try{ el.scrollIntoView({behavior:'smooth', block:'nearest'}); }catch(e){} }
+function pron(d){ return d && d.gender === 'man' ? {s:'he',o:'him',p:'his'} : {s:'she',o:'her',p:'her'}; }
+
+/* ---------- Age check ---------- */
+$('gateGo').onclick = function(){
+  var y = parseInt($('byear').value, 10), now = new Date().getFullYear();
+  if (!(y > 1900 && y <= now)) { $('gateMsg').innerHTML = '<p class="ex" style="color:var(--bad)">Please type the 4-digit year.</p>'; return; }
+  if (now - y < 18) { $('gateMsg').innerHTML = '<p style="margin-top:10px">This one\'s for grown-ups. Come back when you\'re 18! There\'s lots more to explore on <a href="https://nusparklearnwow.com" target="_top">Learn...Wow!</a></p>'; $('gateGo').disabled = true; return; }
+  $('gate').classList.add('hidden'); postHeight();
+};
+$('byear').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('gateGo').click(); });
+
+/* ---------- API ---------- */
+function api(body){
+  return fetch('/api/date', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+    .then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){
+        if (r.status === 402) throw new Error('lw');
+        if (!r.ok) throw new Error(j.message || j.error || 'Something went wrong. Please try again.');
+        if (j.ok === false) throw new Error(j.message || 'The coaches lost their notes for a second. Please try again.');
+        return j;
+      });
+    });
+}
+function apiErr(e){ return e && e.message === 'lw' ? 'Members only: join LearnWow to keep practicing.' : (e && e.message) || 'Something went wrong. Please try again.'; }
+
+/* ---------- Home ---------- */
+function renderBanner(){
+  $('banner').innerHTML = BANNER.map(function(b,i){ return '<div class="bTile" data-i="'+(i+1)+'" style="background-image:'+b.g+'"><span class="em">'+b.em+'</span><span class="cap">'+esc(b.cap)+'</span></div>'; }).join('');
+  BANNER.forEach(function(b,i){ var img=new Image(); img.onload=function(){ var t=document.querySelector('.bTile[data-i="'+(i+1)+'"]'); if(t){ t.style.backgroundImage='url(banner'+(i+1)+'.jpg)'; t.classList.add('hasImg'); } }; img.src='banner'+(i+1)+'.jpg'; });
+}
+function minis(group, opts, val){ return opts.map(function(o){ return '<button type="button" class="mini'+(val===o[0]?' on':'')+'" data-g="'+group+'" data-v="'+esc(o[0])+'">'+esc(o[1])+'</button>'; }).join(' '); }
+function renderAll(){
+  $('heroCoaches').innerHTML = ['nina','ray'].map(function(k){ return '<div class="hc"><span class="av">'+face(k)+'</span><span><b>'+COACH[k].name+'</b>'+COACH[k].role+'</span></div>'; }).join('');
+  $('levels').innerHTML = LEVELS.map(function(l){ return '<button type="button" class="chip'+(S.level===l[0]?' on':'')+'" data-level="'+l[0]+'">'+l[1]+'<small>'+l[2]+'</small></button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('.lvlName'), function(e){ e.textContent = lvlLabel(); });
+  $('fGender').innerHTML = minis('gender', [['man','Man'],['woman','Woman']], S.gender);
+  $('fSeek').innerHTML = minis('seeking', [['woman','a Woman'],['man','a Man'],['anyone','Anyone']], S.seeking);
+  $('fDist').innerHTML = minis('dist', DISTS.map(function(d){ return [d,d]; }), S.dist);
+  $('fPairs').innerHTML = PAIRS.map(function(p,i){
+    var row = function(w){ var v = S.pairs[i][w]; return '<div class="pr"><span class="wl">'+(w==='me'?'Me':'My ideal')+'</span>'+[[p[0],p[0]],['any','Doesn\'t matter'],[p[1],p[1]]].map(function(o){ return '<button type="button" class="mini'+(v===o[0]?' on':'')+'" data-pair="'+i+'" data-w="'+w+'" data-v="'+esc(o[0])+'">'+esc(o[1])+'</button>'; }).join('')+'</div>'; };
+    return '<div class="pair"><div class="pt">'+esc(p[0])+' or '+esc(p[1])+'?</div>'+row('me')+row('ideal')+'</div>';
+  }).join('');
+  $('fMust').innerHTML = MUSTS.map(function(m){ var st = S.musts[m] || ''; return '<button type="button" class="mchip '+st+'" data-must="'+esc(m)+'">'+(st==='must'?'✅ ':st==='not'?'❌ ':'')+esc(m)+'</button>'; }).join('');
+  $('rType').innerHTML = minis('relType', RTYPES, S.relType);
+  $('rPg').innerHTML = minis('relPg', RPG, S.relPg);
+  $('rResp').innerHTML = minis('relResp', RESP, S.relResp);
+  $('relCats').innerHTML = RELCATS.map(function(c){ return '<button type="button" class="tile" data-rcat="'+c[0]+'"><span class="ti">'+c[1]+'</span>'+esc(c[2])+'<span class="td">'+esc(c[3])+'</span></button>'; }).join('');
+  postHeight();
+}
+function fillAges(){
+  var o = ''; for (var a = 18; a <= 85; a++) o += '<option value="'+a+'">'+a+'</option>';
+  $('ageMin').innerHTML = o; $('ageMax').innerHTML = o; $('ageMin').value = S.ageMin; $('ageMax').value = S.ageMax;
+  $('ageMin').onchange = function(){ S.ageMin = +this.value; if (S.ageMax < S.ageMin) { S.ageMax = S.ageMin; $('ageMax').value = S.ageMax; } };
+  $('ageMax').onchange = function(){ S.ageMax = +this.value; if (S.ageMin > S.ageMax) { S.ageMin = S.ageMax; $('ageMin').value = S.ageMin; } };
+}
+document.addEventListener('click', function(e){
+  var t;
+  if ((t = e.target.closest('[data-level]'))) { S.level = t.getAttribute('data-level'); renderAll(); return; }
+  if ((t = e.target.closest('[data-g]'))) { var g = t.getAttribute('data-g'), v = t.getAttribute('data-v'); S[g] = S[g] === v && (g==='gender'||g==='seeking'||g==='dist') ? '' : v; renderAll(); return; }
+  if ((t = e.target.closest('[data-pair]'))) { var i = +t.getAttribute('data-pair'), w = t.getAttribute('data-w'), pv = t.getAttribute('data-v'); S.pairs[i][w] = S.pairs[i][w] === pv ? '' : pv; renderAll(); return; }
+  if ((t = e.target.closest('[data-must]'))) { var m = t.getAttribute('data-must'), st = S.musts[m] || ''; S.musts[m] = st === '' ? 'must' : st === 'must' ? 'not' : ''; renderAll(); return; }
+  if ((t = e.target.closest('[data-rcat]'))) { startRel(t.getAttribute('data-rcat'), ''); return; }
+  if ((t = e.target.closest('[data-blind]'))) { S.blind = t.getAttribute('data-blind') === '1'; Array.prototype.forEach.call(document.querySelectorAll('[data-blind]'), function(b){ b.classList.toggle('on', b===t); }); renderCards(); return; }
+  if ((t = e.target.closest('[data-pick]'))) { pickDate(+t.getAttribute('data-pick')); return; }
+  if ((t = e.target.closest('[data-home]'))) { goHome(); return; }
+  if ((t = e.target.closest('[data-copy]'))) { copyText($(t.getAttribute('data-copy')).innerText, t); return; }
+});
+function goHome(){ stopMic(); S.sess = null; S.busy = false; setPaused(false); S.prevScores = null; renderAll(); show('home'); }
+$('doorDate').onclick = function(){ renderAll(); show(S.dates.length ? 'datePick' : 'dateForm'); if (S.dates.length) renderCards(); };
+$('doorRel').onclick = function(){ renderAll(); $('clarifyBox').classList.add('hidden'); $('relGo').textContent = 'Practice my talk'; $('relMsg').innerHTML = ''; show('relSetup'); };
+
+/* ---------- First Date: form + 6 dates ---------- */
+function formData(){
+  var musts = [], nots = [];
+  Object.keys(S.musts).forEach(function(k){ if (S.musts[k]==='must') musts.push(k); else if (S.musts[k]==='not') nots.push(k); });
+  var om = $('ownMust').value.trim(), on = $('ownNot').value.trim();
+  if (om && !LOOKS.test(om)) musts.push(om); if (on && !LOOKS.test(on)) nots.push(on);
+  return { ageMin:S.ageMin, ageMax:S.ageMax, distance:S.dist, musts:musts, mustNots:nots,
+    pairs:S.pairs.map(function(p){ return {me:p.me==='any'?'':p.me, ideal:p.ideal==='any'?"doesn't matter":p.ideal}; }) };
+}
+function looksCheck(){
+  var bad = [$('ownMust').value, $('ownNot').value].some(function(v){ return v && LOOKS.test(v); });
+  $('looksNote').innerHTML = bad ? '<div class="note">💡 This tool skips looks, so that one is left out. Try a value or a personality trait instead, like "kind to waiters" or "loves to travel".</div>' : '';
+  postHeight(); return bad;
+}
+$('ownMust').addEventListener('input', looksCheck); $('ownNot').addEventListener('input', looksCheck);
+$('meetGo').onclick = function(){ loadDates(false); };
+$('skipForm').onclick = function(){ loadDates(true); };
+$('newSix').onclick = function(){ loadDates(false, true); };
+$('editForm').onclick = function(){ show('dateForm'); };
+function loadDates(skip, again){
+  if (!S.seeking) S.seeking = S.gender === 'woman' ? 'man' : S.gender === 'man' ? 'woman' : 'anyone';
+  S.form = skip ? {ageMin:S.ageMin, ageMax:S.ageMax, distance:'', musts:[], mustNots:[], pairs:[]} : formData();
+  var target = again ? $('dcards') : $('formMsg');
+  [$('meetGo'), $('skipForm'), $('newSix')].forEach(function(b){ b.disabled = true; });
+  think(target, 'Finding six people for you…');
+  api({action:'profiles', level:S.level, gender:S.gender, seeking:S.seeking, form:S.form, exclude:S.usedNames}).then(function(j){
+    [$('meetGo'), $('skipForm'), $('newSix')].forEach(function(b){ b.disabled = false; });
+    $('formMsg').innerHTML = '';
+    S.dates = j.dates.map(function(d){ d.done = false; return d; });
+    S.usedNames = S.usedNames.concat(j.dates.map(function(d){ return d.name; })).slice(-24);
+    renderCards(); show('datePick');
+  }).catch(function(e){ [$('meetGo'), $('skipForm'), $('newSix')].forEach(function(b){ b.disabled = false; }); errBox(target, apiErr(e), function(){ loadDates(skip, again); }); });
+}
+function renderCards(){
+  var musts = (S.form && S.form.musts.length) || 0;
+  $('dcards').innerHTML = S.dates.map(function(d,i){
+    if (S.blind) return '<button type="button" class="dcard blind" data-pick="'+i+'"'+(d.done?' disabled':'')+'><div class="top"><span class="em">❔</span><div><div class="nm">Mystery date #'+(i+1)+'</div><div class="meta">'+(d.done?'Already met':'Tap to find out')+'</div></div></div></button>';
+    return '<button type="button" class="dcard" data-pick="'+i+'"'+(d.done?' disabled':'')+'><div class="top"><span class="em" style="background:'+esc(d.color)+'">'+esc(d.emoji)+'</span><div><div class="nm">'+esc(d.name)+', '+d.age+'</div><div class="meta">'+esc(d.job)+' · '+esc(d.distance)+'</div></div></div>'+
+      '<div class="hu">🗨️ '+esc(d.headsUp)+'</div>'+(musts?'<div class="hint">✅ '+d.musts+' of your '+musts+' must-haves</div>':'')+(d.done?'<div class="meta"><b>Already met</b></div>':'')+'</button>';
+  }).join('');
+  postHeight();
+}
+
+/* ---------- Session helpers ---------- */
+function setMood(v, word){ v = Math.max(0, Math.min(100, Math.round(v))); $('moodPin').style.left = v + '%'; $('moodWord').textContent = word || (v>=70?'Warm':v>=45?'Neutral':'Cooling'); }
+function addLine(kind, name, text){
+  var p = S.sess.person, div = document.createElement('div');
+  div.className = 'line ' + kind;
+  var av = kind === 'u' ? '<span class="em">You</span>' : '<span class="em" style="background:'+esc(p.color)+'">'+esc(p.emoji)+'</span>';
+  div.innerHTML = av + '<div class="bt"><div class="bn">'+esc(name)+'</div>'+paras(text)+'</div>';
+  $('log').appendChild(div); postHeight(); return div;
+}
+function coachNotes(j){
+  var div = document.createElement('div'); div.className = 'cn';
+  var h = '<div class="ch"><span>💬 Coach notes</span></div><div class="cGrid">'+
+    (j.coaches||[]).map(function(x,i){ var k = i ? 'ray' : 'nina'; return '<div class="cItem"><span class="av">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(x.name)+'</div>'+(x.plus?'<p><span class="plus">+</span> '+esc(x.plus)+'</p>':'')+(x.minus?'<p><span class="minus">–</span> '+esc(x.minus)+'</p>':'')+'</div></div>'; }).join('')+'</div>';
+  if (j.debate) h += '<div class="deb">🗣️ <b>The coaches disagree'+(j.debate.topic?' on '+esc(j.debate.topic):'')+':</b><br><b style="color:var(--dana)">Nina:</b> '+esc(j.debate.nina)+'<br><b style="color:var(--marcus)">Ray:</b> '+esc(j.debate.ray)+'</div>';
+  div.innerHTML = h; $('log').appendChild(div); postHeight();
+}
+function safetyCard(note){
+  $('sessMsg').innerHTML = '<div class="safe"><b>Let\'s pause the practice for a moment.</b><p style="margin:6px 0 10px">'+esc(note)+'</p><button class="btn sm" type="button" data-home>🏠 Back to Start</button></div>';
+  $('answerBox').classList.add('hidden'); $('endOut').innerHTML = ''; postHeight();
+}
+function setBusy(b, label){
+  S.busy = b;
+  ['sendBtn','toBtn','leaveBtn'].forEach(function(id){ $(id).disabled = b || S.paused; }); $('ans').disabled = b || S.paused;
+  $('stopBtn').disabled = b; $('restartBtn').disabled = b;
+  if (b) think($('sessMsg'), label || 'Thinking…'); else if (!$('sessMsg').querySelector('.safe')) $('sessMsg').innerHTML = '';
+}
+function setPaused(p){
+  S.paused = p; $('pausedOv').classList.toggle('hidden', !p); $('pauseBtn').textContent = p ? '▶ Continue' : '⏸ Pause';
+  ['sendBtn','toBtn','leaveBtn'].forEach(function(id){ $(id).disabled = p || S.busy; }); $('ans').disabled = p || S.busy;
+  if (p) stopMic();
+}
+$('pauseBtn').onclick = function(){ setPaused(!S.paused); };
+$('resumeBtn').onclick = function(){ setPaused(false); $('ans').focus(); };
+var confirmAt = 0;
+$('restartBtn').onclick = function(){
+  if (!S.sess || S.busy) return;
+  var now = Date.now();
+  if (now - confirmAt > 4000) { confirmAt = now; $('sessMsg').innerHTML = '<div class="err" style="background:#fff4ea;color:#5b3a1d">Tap ⟲ Restart again to start over'+(S.sess.door==='date'?' with this same date from the beginning.':' with a new version of this talk.')+'</div>'; postHeight(); return; }
+  confirmAt = 0; S.prevScores = null;
+  if (S.sess.door === 'date') beginDate(S.sess.date, false); else startRel(S.relCat, S.relOwn);
+};
+$('stopBtn').onclick = function(){ if (!S.sess || S.busy) return; if (!S.sess.history.some(function(h){ return h.who==='user'; })) { $('sessMsg').innerHTML = '<div class="err">Say at least one thing and the coaches will have something to score.</div>'; postHeight(); return; } if (S.sess.door === 'date') askMutual(true); else runReport(true); };
+function resetSession(door, person, sub){
+  stopMic(); setPaused(false);
+  S.sess = {door:door, person:person, sub:sub, history:[], chems:[], done:false, turn:0};
+  S.report = null; S.thread = [];
+  $('sTag').textContent = (door==='date'?'☕ First Date':'🏡 Relationships') + ' · ' + lvlLabel();
+  $('meterName').textContent = door === 'date' ? '💗 Chemistry Meter' : '🤝 Connection Meter';
+  $('whoCard').innerHTML = '<span class="em" style="background:'+esc(person.color)+'">'+esc(person.emoji)+'</span><div><div class="nm">'+esc(person.name)+'</div><div class="rl">'+esc(sub)+'</div>'+(person.headsUp && !S.blind ? '<div class="sty"><b>Heads-up:</b> '+esc(person.headsUp)+'</div>' : '')+'</div>';
+  $('log').innerHTML = ''; $('sessMsg').innerHTML = ''; $('toOut').innerHTML = ''; $('endOut').innerHTML = ''; $('sceneBox').innerHTML = '';
+  $('ans').value = ''; $('answerBox').classList.remove('hidden');
+  $('leaveBtn').classList.toggle('hidden', door !== 'date');
+  setMood(door==='date'?50:45, 'Neutral');
+  show('session');
+}
+
+/* ---------- First Date: the date ---------- */
+function pickDate(i){ var d = S.dates[i]; if (!d || d.done) return; S.curIdx = i; beginDate(d, false); }
+function beginDate(d, replay){
+  resetSession('date', d, d.age + ' · ' + d.job + ' · ' + d.distance);
+  S.sess.date = d;
+  if (replay) $('sceneBox').innerHTML = '<div class="scene">🔁 <b>Replay:</b> same date, fresh start. Use the coaches\' tips.</div>';
+  else if (S.blind) $('sceneBox').innerHTML = '<div class="scene">🙈 <b>Blind date!</b> You\'re meeting '+esc(d.name)+' for the first time. Everything else, you\'ll find out by talking.</div>';
+  addLine('q', d.name, d.opener); S.sess.history.push({who:'them', name:d.name, text:d.opener});
+  $('ansLabel').textContent = 'What you say'; $('qCount').textContent = 'Turn 1 of about 8';
+  $('ansHint').textContent = 'Talk like you would across the table. Ask questions, share a little, have fun. Timeout if you\'re stuck.';
+  setBusy(false); postHeight();
+}
+function sendDate(){
+  var s = S.sess, a = $('ans').value.trim(); if (!a) { $('ans').focus(); return; }
+  stopMic(); addLine('u', 'You', a);
+  var hist = s.history.slice(); s.history.push({who:'user', text:a}); s.turn++;
+  $('ans').value = ''; $('toOut').innerHTML = '';
+  setBusy(true, s.person.name + ' is thinking…');
+  api({action:'date_turn', level:S.level, gender:S.gender, seeking:S.seeking, date:s.date, form:S.form, history:hist, reply:a, turn:s.turn}).then(function(j){
+    setBusy(false);
+    if (j.safety) { safetyCard(j.safetyNote); return; }
+    addLine('q', s.person.name, j.reacts); s.history.push({who:'them', name:s.person.name, text:j.reacts});
+    s.chems.push(j.chem); setMood(j.chem, j.chemWord); coachNotes(j);
+    $('qCount').textContent = 'Turn ' + (s.turn + 1) + ' of about 8';
+    if (j.ended || s.turn >= 8) askMutual(false);
+  }).catch(function(e){ setBusy(false); s.history.pop(); s.turn--; $('ans').value = a; $('log').lastChild && $('log').removeChild($('log').lastChild); errBox($('sessMsg'), apiErr(e)); });
+}
+$('leaveBtn').onclick = function(){
+  if (S.busy || S.paused || !S.sess) return;
+  var s = S.sess;
+  $('leaveBtn').disabled = true; think($('toOut'), 'The coaches want a word…');
+  api({action:'leave_check', level:S.level, gender:S.gender, seeking:S.seeking, date:s.date, form:S.form, history:s.history}).then(function(j){
+    $('leaveBtn').disabled = false;
+    $('toOut').innerHTML = '<div class="leaveBox"><h3 style="color:var(--teal);font-size:20px">🤔 Are you sure?</h3><div class="cGrid" style="margin-top:8px">'+
+      [['nina',j.nina],['ray',j.ray]].map(function(x){ return '<div class="cItem"><span class="av">'+face(x[0])+'</span><div><div class="cnm" style="color:'+COACH[x[0]].color+'">'+COACH[x[0]].name+'</div><p>'+esc(x[1])+'</p></div></div>'; }).join('')+
+      '</div><div class="btnRow"><button class="btn gold sm" type="button" id="stayBtn">💗 Stay on the date</button><button class="btn ghost sm" type="button" id="goBtn">🚪 Next date</button></div></div>';
+    $('stayBtn').onclick = function(){ $('toOut').innerHTML = ''; $('ans').focus(); postHeight(); };
+    $('goBtn').onclick = function(){ S.walkaways.push({name:s.person.name, note:j.note, stance:j.stance}); if (S.curIdx != null && S.dates[S.curIdx]) S.dates[S.curIdx].done = true; S.sess = null; renderCards(); show('datePick'); };
+    postHeight(); scrollTo($('toOut'));
+  }).catch(function(e){ $('leaveBtn').disabled = false; errBox($('toOut'), apiErr(e)); });
+};
+function askMutual(ended){
+  var s = S.sess; s.done = true; s.endedEarly = !!ended;
+  $('answerBox').classList.add('hidden');
+  var p = pron(s.person);
+  $('endOut').innerHTML = '<div class="endBar"><p>💞 '+(ended?'Date over.':'That\'s the end of the date.')+' Would you see '+esc(s.person.name)+' again?</p><div class="mutual"><button class="btn gold sm" type="button" data-mu="Yes">😍 Yes</button><button class="btn gold sm" type="button" data-mu="Maybe">🤔 Maybe</button><button class="btn gold sm" type="button" data-mu="No">🙅 No</button></div></div><p class="ex" style="margin-top:6px">Then find out if '+p.s+' would see you again.</p>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-mu]'), function(b){ b.onclick = function(){ s.userAnswer = b.getAttribute('data-mu'); runReport(ended); }; });
+  postHeight(); scrollTo($('endOut'));
+}
+
+/* ---------- Relationships ---------- */
+$('relGo').onclick = function(){
+  var t = $('ownRel').value.trim(); if (!t) { $('ownRel').focus(); return; }
+  if (!$('clarifyBox').classList.contains('hidden')) { var a = $('clarifyA').value.trim(); if (!a) { $('clarifyA').focus(); return; } S.clarify = a; } else S.clarify = '';
+  startRel('', t);
+};
+$('relSurprise').onclick = function(){ startRel(RELCATS[Math.floor(Math.random()*RELCATS.length)][0], ''); };
+function relBody(){ return {partnerType:S.relType==='dating'?'someone they are dating':S.relType, pg:S.relPg, responds:S.relResp}; }
+function startRel(cat, own, replay){
+  S.relCat = cat; S.relOwn = own;
+  if (replay && S.lastRel) { beginRel(S.lastRel, true); return; }
+  var btns = [$('relGo'), $('relSurprise')]; btns.forEach(function(b){ b.disabled = true; });
+  var target = $('session').classList.contains('hidden') ? $('relMsg') : $('sessMsg');
+  think(target, 'Setting the scene…');
+  api(Object.assign({action:'rel_start', level:S.level, category:cat, own:own, clarifyAnswer:own ? S.clarify : ''}, relBody())).then(function(j){
+    btns.forEach(function(b){ b.disabled = false; }); target.innerHTML = '';
+    if (j.safety) { show('relSetup'); $('relMsg').innerHTML = '<div class="safe"><b>Your safety comes first.</b><p style="margin:6px 0 0">'+esc(j.safetyNote)+'</p></div>'; postHeight(); return; }
+    if (j.needClarify) { show('relSetup'); $('clarifyQ').textContent = j.clarify; $('clarifyBox').classList.remove('hidden'); $('clarifyA').value = ''; $('clarifyA').focus(); $('relGo').textContent = 'Start the practice'; postHeight(); return; }
+    $('clarifyBox').classList.add('hidden'); $('relGo').textContent = 'Practice my talk';
+    S.lastRel = j; beginRel(j, false);
+  }).catch(function(e){ btns.forEach(function(b){ b.disabled = false; }); errBox(target, apiErr(e), function(){ startRel(cat, own); }); });
+}
+function beginRel(j, replay){
+  var person = {name:'Your partner', emoji:j.emoji, color:'#a14d7a'};
+  var typeName = {spouse:'Your spouse', partner:'Your partner', dating:'Someone you\'re dating'}[S.relType];
+  var respName = (RESP.filter(function(r){ return r[0]===S.relResp; })[0]||['',''])[1];
+  resetSession('rel', person, typeName + (S.relResp!=='unsure' ? ' · usually tends to ' + respName.toLowerCase() : ''));
+  S.sess.scene = {title:j.title, scene:j.scene, stakes:j.stakes, goal:j.goal};
+  $('sceneBox').innerHTML = '<div class="scene">'+(replay?'🔁 <b>Replay:</b> same talk. Try the coaches\' tips.<br>':'')+'<b>'+esc(j.title)+'</b><br>'+esc(j.scene)+'<br><b>What\'s at stake:</b> '+esc(j.stakes)+'<br><b>Your goal:</b> '+esc(j.goal)+'</div>';
+  addLine('q', 'Your partner', j.opener); S.sess.history.push({who:'them', name:'Your partner', text:j.opener});
+  $('ansLabel').textContent = 'What you say'; $('qCount').textContent = 'Turn 1';
+  $('ansHint').textContent = 'Say it the way you really would. Try "I feel…" instead of "You always…". Timeout for ideas. Stop & Get Report any time.';
+  setBusy(false); postHeight();
+}
+function sendRel(){
+  var s = S.sess, a = $('ans').value.trim(); if (!a) { $('ans').focus(); return; }
+  stopMic(); addLine('u', 'You', a);
+  var hist = s.history.slice(); s.history.push({who:'user', text:a}); s.turn++;
+  $('ans').value = ''; $('toOut').innerHTML = '';
+  setBusy(true, 'Your partner is thinking…');
+  api(Object.assign({action:'rel_turn', level:S.level, scene:s.scene, history:hist, reply:a, turn:s.turn}, relBody())).then(function(j){
+    setBusy(false);
+    if (j.safety) { safetyCard(j.safetyNote); return; }
+    addLine('q', 'Your partner', j.reacts); s.history.push({who:'them', name:'Your partner', text:j.reacts});
+    s.chems.push(j.chem); setMood(j.chem, j.chemWord); coachNotes(j);
+    $('qCount').textContent = 'Turn ' + (s.turn + 1);
+    if (j.ended || s.turn >= 8) finishRel(j.ended ? 'Looks like you two got somewhere. Ready for your report?' : 'That\'s a full talk. Ready for your report?');
+  }).catch(function(e){ setBusy(false); s.history.pop(); s.turn--; $('ans').value = a; $('log').lastChild && $('log').removeChild($('log').lastChild); errBox($('sessMsg'), apiErr(e)); });
+}
+function finishRel(msg){
+  S.sess.done = true; $('answerBox').classList.add('hidden');
+  $('endOut').innerHTML = '<div class="endBar"><p>✅ '+esc(msg)+'</p><div class="btnRow" style="margin:0"><button class="btn gold" type="button" id="getRep">📋 Get my report</button><button class="btn ghost sm" type="button" id="keepTalk" style="background:transparent;color:#fff;border-color:#fff">Keep talking</button></div></div>';
+  $('getRep').onclick = function(){ runReport(false); };
+  $('keepTalk').onclick = function(){ $('endOut').innerHTML = ''; S.sess.done = false; $('answerBox').classList.remove('hidden'); $('ans').focus(); postHeight(); };
+  postHeight(); scrollTo($('endOut'));
+}
+
+/* ---------- Shared: send + timeout ---------- */
+$('sendBtn').onclick = function(){ if (S.busy || S.paused || !S.sess) return; if (S.sess.door === 'date') sendDate(); else sendRel(); };
+$('ans').addEventListener('keydown', function(e){ if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('sendBtn').click(); });
+$('toBtn').onclick = function(){
+  if (S.busy || S.paused || !S.sess) return;
+  var s = S.sess, body = {action:'timeout', level:S.level, door:s.door, history:s.history, draft:$('ans').value.trim(), gender:S.gender, seeking:S.seeking};
+  if (s.door === 'date') body.date = s.date; else body.scene = s.scene;
+  $('toBtn').disabled = true; think($('toOut'), 'The coaches are huddling…');
+  api(body).then(function(j){
+    $('toBtn').disabled = false;
+    var h = '<div class="timeout"><div class="th"><h3>⏱ Timeout</h3><button class="cbtn" type="button" id="toClose">✕ Close</button></div><div class="cGrid" style="margin-top:8px">'+
+      j.tips.map(function(t,i){ var k = i?'ray':'nina'; return '<div class="cItem"><span class="av">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(t.name)+'</div><p>'+esc(t.tip)+'</p></div></div>'; }).join('')+'</div>';
+    if (j.ideas.length) h += '<div style="margin-top:10px"><b style="color:var(--teal)">'+(s.door==='date'?'Good questions to ask':'Two ways to play it')+'</b><ul style="margin:4px 0 0;padding-left:20px">'+j.ideas.map(function(a){ return '<li>'+esc(a)+'</li>'; }).join('')+'</ul></div>';
+    if (j.line) h += '<div style="margin-top:10px"><b style="color:var(--teal)">You could say:</b> "'+esc(j.line)+'" <button class="linkBtn" type="button" id="useLine">Use this</button></div>';
+    $('toOut').innerHTML = h + '</div>';
+    $('toClose').onclick = function(){ $('toOut').innerHTML = ''; postHeight(); };
+    if ($('useLine')) $('useLine').onclick = function(){ $('ans').value = j.line + ' '; $('ans').focus(); };
+    postHeight();
+  }).catch(function(e){ $('toBtn').disabled = false; errBox($('toOut'), apiErr(e)); });
+};
+
+/* ---------- Report ---------- */
+function runReport(ended){
+  var s = S.sess; stopMic(); setPaused(false);
+  var body = {action:'report', level:S.level, door:s.door, history:s.history, chems:s.chems, ended:!!ended};
+  if (s.door === 'date') { body.date = s.date; body.form = S.form; body.gender = S.gender; body.seeking = S.seeking; body.userAnswer = s.userAnswer; }
+  else Object.assign(body, relBody(), {scene:s.scene});
+  $('endOut').innerHTML = ''; setBusy(true, 'The coaches are writing your report. This takes about 20 seconds…');
+  api(body).then(function(j){ setBusy(false); S.report = j; if (s.door === 'date' && S.curIdx != null && S.dates[S.curIdx]) S.dates[S.curIdx].done = true; renderReport(j); })
+    .catch(function(e){ setBusy(false); errBox($('sessMsg'), apiErr(e), function(){ runReport(ended); }); });
+}
+function barColor(v){ return v>=8?'#1f9d55':v>=6?'#f2a65a':'#d1453b'; }
+function lineSvg(m, start){
+  if (!m.length) return '';
+  var pts = [start].concat(m), w = 600, h = 120, step = w/(pts.length-1||1);
+  var y = function(v){ return (h-8-(v/100)*(h-16)).toFixed(1); };
+  return '<svg class="moodChart" viewBox="-10 0 '+(w+20)+' '+h+'" width="100%" role="img" aria-label="Meter over the conversation"><rect x="0" y="8" width="'+w+'" height="'+(h-16)+'" rx="8" fill="#fcf6f9"/><line x1="0" x2="'+w+'" y1="'+(h/2)+'" y2="'+(h/2)+'" stroke="#ecd7e2" stroke-dasharray="4 4"/><path d="'+pts.map(function(v,i){ return (i?'L':'M')+(i*step).toFixed(1)+' '+y(v); }).join(' ')+'" fill="none" stroke="#6b2a57" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>'+pts.map(function(v,i){ return '<circle cx="'+(i*step).toFixed(1)+'" cy="'+y(v)+'" r="5" fill="'+(v>=65?'#1f9d55':v>=40?'#f2a65a':'#d1453b')+'" stroke="#fff" stroke-width="2"/>'; }).join('')+'</svg>';
+}
+function ul(a){ return a && a.length ? '<ul>'+a.map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>' : '<p class="ex" style="margin:0">None this time.</p>'; }
+function renderReport(j){
+  var s = S.sess, dt = s.door === 'date', keys = dt ? SCORE_DATE : SCORE_REL;
+  var avg = keys.reduce(function(t,k){ return t + j.scores[k[0]].score; }, 0) / keys.length, prev = S.prevScores;
+  var h = '<div class="topBar noPrint"><span class="tag">📋 '+(dt?'First Date':'Relationships')+' Report · '+lvlLabel()+'</span><div class="ctrls"><button class="cbtn" type="button" id="repClose">✕ Close</button><button class="cbtn" type="button" data-home>🏠 Back to Start</button></div></div><div id="repBody">';
+  if (dt) {
+    var d = s.date, ua = s.userAnswer || 'Maybe', ta = j.theirAnswer.call, match = ua === 'Yes' && ta === 'Yes' ? '💞 It\'s a match!' : ua === 'No' && ta === 'No' ? '👋 Mutual pass' : ua === ta ? '🤔 You\'re on the same page' : '🔀 Not on the same page';
+    h += '<h2 style="margin-top:12px">Your date with '+esc(d.name)+'</h2>';
+    h += '<div class="matchRow"><div class="side">You said<b>'+esc(ua)+'</b></div><div class="mid">💗</div><div class="side">'+esc(d.name)+' said<b>'+esc(ta)+'</b></div></div>';
+    h += '<div class="verdict"><div class="vt">Mutual Match</div><h3>'+match+'</h3><p>'+esc(j.theirAnswer.why)+'</p>'+(j.theirAnswer.text?'<q>'+esc(d.name)+' to a friend: "'+esc(j.theirAnswer.text)+'"</q>':'')+'</div>';
+  } else {
+    h += '<h2 style="margin-top:12px">'+esc(s.scene.title)+'</h2><div class="verdict"><div class="vt">How your partner feels</div><h3>'+({"We're closer":'💞 ','Getting there':'🙂 ','Still stuck':'😕 ','It got worse':'💔 '}[j.outcome.call]||'')+esc(j.outcome.call)+'</h3><p>'+esc(j.outcome.why)+'</p>'+(j.outcome.quote?'<q>'+esc(j.outcome.quote)+'</q>':'')+'</div>';
+  }
+  h += '<div class="secLabel">📊 Scorecard</div><div class="overall"><span class="big">'+avg.toFixed(1)+'</span><span>overall out of 10'+(prev?' · last time '+prev.avg.toFixed(1)+' '+(avg>prev.avg?'⬆️':avg<prev.avg?'⬇️':'➡️'):'')+'</span></div><div class="scores">'+
+    keys.map(function(k){ var x = j.scores[k[0]], p = prev && prev.scores[k[0]]; return '<div class="sc"><div class="sl">'+k[1]+'</div><div class="sv">'+x.score+'<small>/10</small></div><div class="bar"><i style="width:'+(x.score*10)+'%;background:'+barColor(x.score)+'"></i></div>'+(p?'<div class="prev">Last time: '+p.score+'</div>':'')+'<p>'+esc(x.note)+'</p></div>'; }).join('')+'</div>';
+  h += '<div class="secLabel">'+(dt?'💗 The Chemistry Meter':'🤝 The Connection Meter')+', start to finish</div>'+lineSvg(s.chems, dt?50:45);
+  if (dt) {
+    var f = S.form || {};
+    h += '<div class="secLabel">📝 Your List vs. Reality</div><div class="cols"><div class="box"><h3>✅ Must-haves they had</h3>'+ul(j.list.had)+'</div><div class="box"><h3>❌ Must-nots that came up</h3>'+ul(j.list.cameUp)+'</div></div>';
+    if (j.list.surprise) h += '<div class="box" style="margin-top:14px"><h3>💡 The surprise</h3><p style="margin:0">'+esc(j.list.surprise)+'</p></div>';
+    var rows = PAIRS.map(function(p,i){ var me = S.pairs[i].me, id = S.pairs[i].ideal, dd = d.traits[i] || ''; if (!me && !id) return ''; var idl = id==='any'?'Doesn\'t matter':id; return '<tr><td>'+esc(p[0])+' / '+esc(p[1])+'</td><td>'+esc(me==='any'?'–':me||'–')+'</td><td>'+esc(idl||'–')+'</td><td'+(id && id!=='any' && dd.toLowerCase()===id.toLowerCase()?' class="same"':'')+'>'+esc(dd||'?')+'</td></tr>'; }).join('');
+    if (rows) h += '<div class="box" style="margin-top:14px"><h3>⚖️ Trait pairs: you, your ideal, your date</h3><table class="tp"><tr><th>Pair</th><th>You</th><th>Your ideal</th><th>'+esc(d.name)+'</th></tr>'+rows+'</table></div>';
+    h += '<div class="secLabel">🧩 Match by layer</div><div class="layers">'+[['likes','Likes'],['values','Values'],['personality','Personality']].map(function(k){ var x = j.layers[k[0]]; return '<div class="sc"><div class="sl">'+k[1]+'</div><div class="sv">'+x.score+'<small>%</small></div><div class="bar"><i style="width:'+x.score+'%;background:'+barColor(x.score/10)+'"></i></div><p>'+esc(x.note)+'</p></div>'; }).join('')+'</div><p class="ex">Likes are fun. Values are what last.</p>';
+    h += '<div class="cols"><div class="box"><h3>💚 Deal Makers</h3>'+ul(j.makers)+'</div><div class="box"><h3>🛑 Deal Breakers</h3>'+ul(j.breakers)+'</div></div>';
+    if (j.close.length) h += '<div class="box" style="margin-top:14px"><h3>⚠️ Close Calls</h3>'+ul(j.close)+'</div>';
+    h += '<div class="box" style="margin-top:14px"><h3>🚩 Spot the Red Flag</h3>'+(j.redFlag.had ? '<p style="margin:0"><b>There was one:</b> '+esc(j.redFlag.what)+'. '+(j.redFlag.spotted?'<span class="plus">You spotted it.</span> ':'<span class="minus">It slipped past you.</span> ')+esc(j.redFlag.note)+'</p>' : '<p style="margin:0">No red flags on this date. '+esc(j.redFlag.note)+'</p>')+'</div>';
+    if (S.walkaways.length) h += '<div class="box" style="margin-top:14px"><h3>🚪 Dates you walked away from</h3><ul>'+S.walkaways.map(function(w){ return '<li><b>'+esc(w.name)+':</b> '+esc(w.note)+'</li>'; }).join('')+'</ul></div>';
+    h += '<div class="cols"><div class="box"><h3>🛡️ Real-date safety</h3>'+ul(j.safety)+'</div><div class="box"><h3>🎯 Try next time</h3>'+ul(j.nextTime)+'</div></div>';
+  } else {
+    h += '<div class="cols"><div class="box"><h3>💚 What worked</h3>'+ul(j.worked)+'</div><div class="box"><h3>🧱 What made it harder</h3>'+ul(j.harder)+'</div></div>';
+    if (j.keyMoment.better) h += '<div class="box" style="margin-top:14px"><h3>🎯 The key moment</h3><p style="margin:0 0 6px"><b>You said:</b> "'+esc(j.keyMoment.yours)+'"</p><p style="margin:0 0 6px"><b>Try instead:</b> "'+esc(j.keyMoment.better)+'"</p><p style="margin:0"><b>Why:</b> '+esc(j.keyMoment.why)+'</p></div>';
+    h += '<div class="box" style="margin-top:14px"><h3>🗝️ Phrases for the real talk</h3>'+ul(j.phrases)+'</div>';
+    var tp = j.talkPlan;
+    h += '<div class="box" style="margin-top:14px"><div class="topBar"><h3>🗓️ Your Talk Plan for the real conversation</h3><button class="cbtn noPrint" type="button" data-copy="tpTxt">📋 Copy</button></div><div class="copyArea" id="tpTxt">When: '+esc(tp.when)+'\n\nOpen with: "'+esc(tp.opener)+'"\n\nWhat to say: '+esc(tp.say)+'\n\nWhat to avoid: '+esc(tp.avoid)+'\n\nEnd on a good note: '+esc(tp.endWell)+'</div></div>';
+    if (j.counselor) h += '<div class="note" style="margin-top:14px">💬 '+esc(j.counselor)+'</div>';
+  }
+  h += '<div class="secLabel">💬 The coaches\' final take</div><div class="cGrid" style="margin-top:8px">'+j.coaches.map(function(c,i){ var k=i?'ray':'nina'; return '<div class="cItem"><span class="av" style="width:52px;height:52px">'+face(k)+'</span><div><div class="cnm" style="color:'+COACH[k].color+'">'+esc(c.name)+'</div><p>'+esc(c.take)+'</p></div></div>'; }).join('')+'</div>';
+  h += '<div class="disc">Practice and coaching created by AI for learning. Not counseling or therapy.'+(dt?'':' If you ever feel afraid of your partner: National Domestic Violence Hotline, 1-800-799-7233 or text START to 88788.')+'</div></div>';
+  h += '<div class="noPrint"><div class="btnRow"><button class="btn gold" type="button" id="replayBtn">🔁 Replay It: same '+(dt?'date':'talk')+'</button>'+(dt?'<button class="btn" type="button" id="nextBtn">☕ Pick another date</button>':'<button class="btn" type="button" id="nextBtn">✨ New talk</button>')+'<button class="btn ghost" type="button" id="printBtn">⬇ Download / Print</button><button class="btn ghost" type="button" id="copyRep">📋 Copy report</button></div>'+
+    '<div class="box" style="margin-top:14px"><h3>🤖 Get another look from another AI</h3><p class="ex" style="margin:0 0 6px">Tap one: we copy your full report, then open that AI in a new tab. Paste it in and ask for a second opinion.</p><div class="share"><button class="btn sm ghost" type="button" data-ai="https://chatgpt.com/">ChatGPT</button><button class="btn sm ghost" type="button" data-ai="https://claude.ai/new">Claude</button><button class="btn sm ghost" type="button" data-ai="https://gemini.google.com/app">Gemini</button></div><div id="aiMsg"></div></div>'+
+    '<div class="box" style="margin-top:14px"><h3>💬 Ask the coaches</h3><p class="ex" style="margin:0 0 6px">'+(dt?'For example: How do I ask for a second date without being pushy? What should I text after?':'For example: What if my partner walks away mid-talk? How do I bring it up again?')+'</p><textarea id="askIn" maxlength="1200" style="min-height:80px"></textarea><div class="btnRow"><button class="btn sm" type="button" id="askBtn">Ask</button></div><div class="thread" id="thread"></div></div></div>';
+  $('repPanel').innerHTML = h; show('report');
+  $('repClose').onclick = function(){ show('session'); };
+  $('printBtn').onclick = function(){ window.print(); };
+  $('copyRep').onclick = function(){ copyText(reportText(), $('copyRep')); };
+  $('replayBtn').onclick = function(){ S.prevScores = {avg:avg, scores:j.scores}; if (dt) beginDate(s.date, true); else startRel(S.relCat, S.relOwn, true); };
+  $('nextBtn').onclick = function(){ S.prevScores = null; if (dt) { renderCards(); show('datePick'); } else { S.lastRel = null; startRel(S.relCat || RELCATS[Math.floor(Math.random()*6)][0], S.relCat ? '' : S.relOwn); } };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ai]'), function(b){
+    b.onclick = function(){
+      var txt = 'Here is my practice report from Date & Relationship Coach (Learn...Wow!). Please review it, tell me what you agree and disagree with, and give me 3 things to practice next.\n\n' + reportText();
+      copyText(txt, null, function(ok){ $('aiMsg').innerHTML = '<p class="ex" style="margin-top:8px">'+(ok?'✅ Report copied. Paste it into the new tab (Ctrl+V or long-press, Paste).':'Copy didn\'t work in this browser. Use "Copy report" instead.')+'</p>'; postHeight(); });
+      window.open(b.getAttribute('data-ai'), '_blank', 'noopener');
+    };
+  });
+  $('askBtn').onclick = askCoaches;
+  postHeight();
+}
+function reportText(){
+  var s = S.sess, j = S.report, dt = s.door === 'date', keys = dt ? SCORE_DATE : SCORE_REL, L = [];
+  L.push('DATE & RELATIONSHIP COACH REPORT (' + (dt ? 'First Date' : 'Relationships') + ', ' + lvlLabel() + ')');
+  if (dt) { L.push('Date: ' + s.date.name + ', ' + s.date.age + ', ' + s.date.job); L.push('I said: ' + (s.userAnswer||'-') + ' | They said: ' + j.theirAnswer.call + '. ' + j.theirAnswer.why); }
+  else { L.push('Talk: ' + s.scene.title); L.push('Outcome: ' + j.outcome.call + '. ' + j.outcome.why); }
+  L.push('', 'SCORECARD'); keys.forEach(function(k){ var x = j.scores[k[0]]; L.push(k[1] + ': ' + x.score + '/10. ' + x.note); });
+  var add = function(t, a){ if (a && a.length) { L.push('', t); a.forEach(function(x){ L.push('- ' + x); }); } };
+  if (dt) {
+    add('MUST-HAVES THEY HAD', j.list.had); add('MUST-NOTS THAT CAME UP', j.list.cameUp); if (j.list.surprise) L.push('', 'SURPRISE: ' + j.list.surprise);
+    L.push('', 'MATCH BY LAYER', 'Likes: ' + j.layers.likes.score + '%. ' + j.layers.likes.note, 'Values: ' + j.layers.values.score + '%. ' + j.layers.values.note, 'Personality: ' + j.layers.personality.score + '%. ' + j.layers.personality.note);
+    add('DEAL MAKERS', j.makers); add('DEAL BREAKERS', j.breakers); add('CLOSE CALLS', j.close);
+    if (j.redFlag.had) L.push('', 'RED FLAG: ' + j.redFlag.what + (j.redFlag.spotted ? ' (spotted). ' : ' (missed). ') + j.redFlag.note);
+    add('SAFETY', j.safety); add('TRY NEXT TIME', j.nextTime);
+  } else {
+    add('WHAT WORKED', j.worked); add('WHAT MADE IT HARDER', j.harder);
+    if (j.keyMoment.better) L.push('', 'KEY MOMENT: You said "' + j.keyMoment.yours + '". Try: "' + j.keyMoment.better + '". ' + j.keyMoment.why);
+    add('PHRASES', j.phrases);
+    L.push('', 'TALK PLAN', 'When: ' + j.talkPlan.when, 'Open with: ' + j.talkPlan.opener, 'Say: ' + j.talkPlan.say, 'Avoid: ' + j.talkPlan.avoid, 'End well: ' + j.talkPlan.endWell);
+    if (j.counselor) L.push('', j.counselor);
+  }
+  L.push('', 'COACHES'); j.coaches.forEach(function(c){ L.push(c.name + ': ' + c.take); });
+  L.push('', 'TRANSCRIPT'); s.history.forEach(function(h){ L.push((h.who==='user'?'Me':h.name) + ': ' + h.text); });
+  return L.join('\n');
+}
+function askCoaches(){
+  var q = $('askIn').value.trim(); if (!q) { $('askIn').focus(); return; }
+  S.thread.push({who:'user', text:q}); $('askIn').value = ''; paintThread(true);
+  api({action:'ask', door:S.sess.door, summary:reportText().slice(0, 2500), thread:S.thread.slice(0, -1), question:q}).then(function(j){
+    S.thread.push({who:'coach', text: j.clarify ? (j.answer ? j.answer + '\n\n' : '') + '❓ ' + j.clarify : j.answer, clar: !!j.clarify}); paintThread(false);
+  }).catch(function(e){ S.thread.pop(); paintThread(false); errBox($('thread'), apiErr(e)); });
+}
+function paintThread(wait){ $('thread').innerHTML = S.thread.map(function(t){ return '<div class="msg '+(t.who==='user'?'u':t.clar?'c':'a')+'">'+esc(t.text)+'</div>'; }).join('') + (wait ? '<div class="thinking"><span class="spin"></span>The coaches are thinking…</div>' : ''); postHeight(); }
+
+/* ---------- Copy helper ---------- */
+function copyText(t, btn, cb){
+  var done = function(ok){ if (btn) { var o = btn.textContent; btn.textContent = ok ? '✅ Copied' : 'Select and copy'; setTimeout(function(){ btn.textContent = o; }, 1800); } if (cb) cb(ok); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function(){ done(true); }, function(){ done(fallback(t)); });
+  else done(fallback(t));
+}
+function fallback(t){ try { var a = document.createElement('textarea'); a.value = t; a.style.position='fixed'; a.style.opacity='0'; document.body.appendChild(a); a.select(); var ok = document.execCommand('copy'); a.remove(); return ok; } catch(e){ return false; } }
+
+/* ---------- Mic ---------- */
+var Rec = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
+if (Rec) $('micBtn').classList.remove('hidden');
+function stopMic(){ if (rec) { try { rec.stop(); } catch(e){} rec = null; } $('micBtn').classList.remove('on'); $('micBtn').textContent = '🎤 Speak'; }
+$('micBtn').onclick = function(){
+  if (rec) { stopMic(); return; }
+  try {
+    rec = new Rec(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = true;
+    var before = $('ans').value.trim();
+    rec.onresult = function(ev){ var t = ''; for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; $('ans').value = (before ? before + ' ' : '') + t; };
+    rec.onerror = function(){ stopMic(); }; rec.onend = function(){ stopMic(); };
+    rec.start(); $('micBtn').classList.add('on'); $('micBtn').textContent = '⏹ Stop mic';
+  } catch(e){ stopMic(); }
+};
+
+/* ---------- Auto-height for website embeds ---------- */
+var lastH = 0, lastW = window.innerWidth;
+function contentH(){ var b = document.body, cs = getComputedStyle(b); return Math.ceil(b.getBoundingClientRect().height + parseFloat(cs.marginTop||0) + parseFloat(cs.marginBottom||0)); }
+function postHeight(){ setTimeout(function(){ var gate = !$('gate').classList.contains('hidden'); var h = gate ? Math.max(contentH(), 700) : contentH(); if (Math.abs(h - lastH) > 4) { lastH = h; try { parent.postMessage({type:'date-coach-height', height:h}, '*'); } catch(e){} } }, 60); }
+window.addEventListener('resize', function(){ if (window.innerWidth !== lastW) { lastW = window.innerWidth; postHeight(); } });
+window.addEventListener('load', postHeight);
+
+renderBanner(); fillAges(); renderAll(); postHeight();
+})();
+</script>
+</body>
+</html>
